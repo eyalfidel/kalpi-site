@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>איך הצביעה תל אביב-יפו · הכנסת ה-26</title>
+<meta name="description" content="מפת תוצאות הבחירות לכנסת ה-26 בתל אביב-יפו: 766 קלפיות, 169 מקומות קלפי והכתובות שסביבם.">
+<meta property="og:title" content="איך הצביעה תל אביב-יפו">
+<meta property="og:description" content="תוצאות הכנסת ה-26 לפי רובע, שכונה, מקום קלפי וקלפי, עם חיפוש לפי כתובת.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="he_IL">
+<meta property="og:url" content="https://kalpi.eyalfidel.com/">
+<meta property="og:image" content="https://kalpi.eyalfidel.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://kalpi.eyalfidel.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>איך הצביעה תל אביב-יפו</h1>
+  <p class="lead">הבחירות לכנסת ה-26, מכל העיר ועד הקלפי הבודדת.</p>
+  <div class="search" role="search">
+    <input id="q" type="search" autocomplete="off" placeholder="כתובת או מקום קלפי, למשל דיזנגוף 100" aria-label="חיפוש כתובת או מקום קלפי" role="combobox" aria-expanded="false" aria-controls="hits">
+    <ul id="hits" role="listbox" hidden></ul>
+  </div>
+</header>
+
+<div class="mapwrap">
+  <div id="map" aria-label="מפת תוצאות הבחירות"></div>
+  <div class="legend" id="legend" aria-live="polite"></div>
+  <button class="peek" id="peek" hidden></button>
+</div>
+
+<main class="panel" id="panel">
+  <fieldset class="seg modes"><legend>מה המפה מראה</legend>
+    <div id="modes"></div>
+  </fieldset>
+  <div class="pick" id="pick"></div>
+  <fieldset class="seg"><legend>באיזו רמה</legend>
+    <div id="levels"></div>
+  </fieldset>
+  <section id="scope" class="scope" tabindex="-1"></section>
+  <details class="fold" id="tablefold"><summary>כל הנתונים בטבלה</summary><div id="table"></div></details>
+  <details class="fold"><summary>על הנתונים</summary>
+    <div class="about">
+      <p><b>התוצאות</b> הן מקובצי ועדת הבחירות המרכזית לפי קלפי, לכנסת ה-26 ולכנסת ה-25.</p>
+      <p><b>אחוז ההצבעה</b> הוא מספר המצביעים בקלפי מתוך בעלי זכות הבחירה הרשומים בה. מי שהצביע במעטפה כפולה (חיילים, מאושפזים, קלפיות נגישות ועוד) לא נספר כאן, והקולות שלו לא מיוחסים לקלפי. בקובץ של הכנסת ה-26 יש גם עמודה "קלפי אחרת", ולפי ההבנה שלנו היא סופרת את מי שרשומים כאן והצביעו במקום אחר. איתם אחוז ההצבעה בעיר הוא כ-<span id="fullturn"></span>.</p>
+      <p><b>שכונה ורובע</b> נקבעים לפי המיקום של מקום הקלפי. חלק מהמצביעים בו גרים בשכונה סמוכה.</p>
+      <p><b>הכתובות</b> משויכות למקומות קלפי לפי חלוקת הרחובות של הכנסת ה-25, הזמינה האחרונה. חלק מהגבולות השתנו מאז, ולכן השיוך הוא קירוב. זה לא אתר לבירור מקום ההצבעה שלך.</p>
+      <p><b>ההשוואה לכנסת ה-25</b> היא לפי מקום קלפי, כי מספרי הקלפיות השתנו. היא מוצגת רק לרשימות עם קודמת ברורה: הדמוקרטים מול העבודה ומרצ יחד, הרשימה המשותפת מול חד"ש-תע"ל ובל"ד, עוצמה יהודית והציונות הדתית מול הציונות הדתית של 2022.</p>
+      <p><b>מקורות נוספים:</b> כתובות, שכונות ורובעים מעיריית תל אביב-יפו. רחובות ושמות מקומות: <span dir="ltr">© OpenStreetMap contributors</span>.</p>
+      <p>נבנה על ידי איל פידל.</p>
+    </div>
+  </details>
+</main>
+<script src="lib/leaflet.js"></script>
+<script src="data/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
