@@ -42,11 +42,29 @@ p { text-wrap: pretty; }
 
 .seg { border: 0; margin-top: 16px; }
 .seg legend, .pick label { font-size: 15px; color: var(--soft); margin-bottom: 5px; display: block; }
-.seg > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--wash); border-radius: 4px; padding: 3px; }
+.seg > div:not(#filters) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--wash); border-radius: 4px; padding: 3px; }
 .seg button { min-height: 40px; padding: 5px 4px; border-radius: 3px; text-align: center; line-height: 1.15; font-size: 16px; }
 .seg button:hover:not(:disabled) { background: #fff; }
 .seg button[aria-pressed=true] { background: var(--water); color: #fff; font-weight: 600; }
 .seg button:disabled { color: #8b9a9e; cursor: not-allowed; }
+#filters { display: grid; gap: 4px; }
+.dual { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.dual .dn { font-size: 16px; } .dual output { font-size: 15px; color: var(--soft); }
+.dual.on output { color: var(--ink); font-weight: 700; }
+.track { grid-column: 1 / -1; position: relative; height: 32px; }
+.track::before { content: ""; position: absolute; inset-inline: 12px; top: 14px; height: 4px; border-radius: 2px; background: #cfdadb; }
+.track i { position: absolute; top: 14px; height: 4px; border-radius: 2px; background: #8fa9ae; }
+.dual.on .track i { background: var(--water); }
+.track input { position: absolute; inset: 0; width: 100%; height: 32px; margin: 0; -webkit-appearance: none; appearance: none; background: none; pointer-events: none; }
+.track input::-webkit-slider-runnable-track { height: 32px; background: none; }
+.track input::-moz-range-track { height: 32px; background: none; }
+.track input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 24px; height: 24px; margin-top: 4px; border-radius: 50%; background: #fff; border: 3px solid var(--water); cursor: grab; }
+.track input::-moz-range-thumb { pointer-events: auto; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--water); cursor: grab; }
+.track input:focus-visible { outline: none; }
+.track input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--pin); outline-offset: 2px; }
+.track input:focus-visible::-moz-range-thumb { outline: 3px solid var(--pin); outline-offset: 2px; }
+/* גובה קבוע: שורה שמופיעה תוך כדי גרירה מזיזה את הדף וקוטעת את הגרירה בעכבר */
+.left { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 600; margin-top: 4px; }
 .pick:not(:empty) { margin-top: 12px; }
 .pick select { width: 100%; height: 44px; padding: 0 10px; border: 1px solid #a9b8bb; border-radius: 4px; background: #fff; }
 
@@ -78,7 +96,7 @@ td.n, th.n { text-align: left; }
 th button { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #a9b8bb; }
 tbody tr[data-u] { cursor: pointer; } tbody tr[data-u]:hover { background: var(--wash); }
 td button { text-align: right; width: 100%; line-height: 1.25; }
-.wide { overflow-x: auto; }
+.wide { overflow-x: auto; } .wide table { min-width: 720px; }
 .st { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 2px 12px; font-size: 15.5px; margin-top: 6px; }
 .st dt { font-weight: 600; line-height: 1.35; } .st dd { color: var(--soft); line-height: 1.35; padding-bottom: 5px; }
 .plain { list-style: none; margin-top: 8px; } .plain li { padding: 6px 0; } .plain button { color: var(--water); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

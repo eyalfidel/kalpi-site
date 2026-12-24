@@ -54,11 +54,36 @@ function leadText(r) {
   const l = leader(r), top = Math.max(...r.v.slice(0, other));
   return l === TIE ? `שוויון: ${K.lists.filter((_, i) => i < other && r.v[i] === top).map(esc).join(' ו')}, ${N(pct(top / r.kes))}` : `${esc(K.lists[l])} ${N(pct(top / r.kes))}`;
 }
+// ===== מחנות, לפי ההגדרה של איל. שאר הרשימות לא משויכות =====
+const BLOC = 100;  // S.list מ-100 והלאה הוא מחנה
+const BLOCS = [
+  { key: 'c', name: 'קואליציה', lists: ['ישר!', 'ביחד', 'הדמוקרטים', 'ישראל ביתנו', 'יהדות התורה'] },
+  { key: 'o', name: 'אופוזיציה', lists: ['הליכוד', 'ש"ס', 'עוצמה יהודית', 'הציונות הדתית'] },
+  { key: 'a', name: 'מפלגות ערביות', lists: ['הרשימה המשותפת', 'רע"מ'] },
+];
+BLOCS.forEach((b) => { b.idx = b.lists.map((l) => K.lists.indexOf(l)); if (b.idx.includes(-1)) throw new Error('רשימה חסרה במחנה ' + b.name); });
+const noBloc = K.lists.filter((_, i) => !BLOCS.some((b) => b.idx.includes(i)));
+const listIdx = () => S.list >= BLOC ? BLOCS[S.list - BLOC].idx : [S.list];
+const listName = () => S.list >= BLOC ? BLOCS[S.list - BLOC].name : K.lists[S.list];
+
+// ===== סינון: טווח באחוזים לכל מדד. יחידה נשארת רק אם היא בתוך כל הטווחים =====
+const FILTERS = [{ key: 't', name: 'אחוז ההצבעה', get: (r) => turnout(r) }, ...BLOCS.map((b) => ({ key: b.key, name: b.name, get: (r) => share(r, b.idx) }))];
+const F = Object.fromEntries(FILTERS.map((f) => [f.key, [0, 100]]));
+const isOn = (f) => F[f.key][0] > 0 || F[f.key][1] < 100;
+const filtering = () => FILTERS.some(isOn);
+const keep = (u) => !filtering() || (u.r.kes > 0 && FILTERS.every((f) => { const [a, b] = F[f.key], x = f.get(u.r) * 100; return !isOn(f) || (x >= a && x <= b); }));
+const levelName = () => LEVELS.find((l) => l[0] === S.level)[1];
+// בלי בחירה הלוח מציג את כל העיר, או את הסכום של מה שנשאר בסינון
+function whole() {
+  if (!filtering()) return city;
+  const left = units[S.level].filter(keep), r = total(left.map((u) => u.r));
+  return { level: 'city', filtered: true, id: 0, name: 'מה שנשאר בסינון', left: left.length, of: units[S.level].filter((u) => u.r.kes).length, places: [], r, same: r, old: null };
+}
 const areaName = Object.fromEntries(K.areas.map((a) => [a.id, a.name]));
 const distName = Object.fromEntries(K.districts.map((d) => [d.id, d.name]));
 
 // ===== מצב =====
-const MODES = [['lead', 'מי הובילה'], ['turnout', 'כמה הצביעו'], ['list', 'רשימה אחת'], ['change', 'מה השתנה']];
+const MODES = [['lead', 'מי הובילה'], ['turnout', 'כמה הצביעו'], ['list', 'רשימה או מחנה'], ['change', 'מה השתנה']];
 const S = { mode: 'lead', level: 'area', list: 0, change: -1, sel: null };  // change: -1 = אחוז ההצבעה, אחרת אינדקס ב-pairs
 
 // ===== צבעים. ארבע הרשימות שמובילות במקום קלפי כלשהו נבדקו יחד גם לעיוורי צבעים =====
@@ -70,7 +95,7 @@ function value(u) {
   if (!u.r.kes) return null;  // גם אם היה כאן מקום קלפי רק בכנסת ה-25
   if (S.mode === 'lead') return leader(u.r);
   if (S.mode === 'turnout') return turnout(u.r);
-  if (S.mode === 'list') return share(u.r, [S.list]);
+  if (S.mode === 'list') return share(u.r, listIdx());
   if (!u.old) return null;
   if (S.change < 0) return turnout(u.same) - turnout(u.old);
   const p = K.pairs[S.change];
@@ -97,7 +122,7 @@ function valueText(u) {
   if (v === null) return u.r.kes ? 'אין השוואה לכנסת ה-25' : 'אין כאן מקום קלפי';
   if (S.mode === 'lead') return v === TIE ? leadText(u.r) : `${esc(K.lists[v])} מובילה, ${N(pct(share(u.r, [v])))}`;
   if (S.mode === 'turnout') return `${N(pct(v))} הצביעו`;
-  if (S.mode === 'list') return `${esc(K.lists[S.list])}: ${N(pct(v))}`;
+  if (S.mode === 'list') return `${esc(listName())}: ${N(pct(v))}`;
   return `${esc(changeName())}: ${N(signed(v))} נקודות`;
 }
 
@@ -177,6 +202,7 @@ const radius = (u) => (u.level === 'place' ? Math.max(3.5, Math.min(12, Math.sqr
 const isSel = (u) => S.sel && S.sel.level === u.level && S.sel.id === u.id;
 function styleOf(u) {
   const on = isSel(u), c = color(u);
+  if (!on && !keep(u)) return u.rings ? { color: '#c3cdcf', weight: 1, fillColor: '#fff', fillOpacity: 0 } : { radius: radius(u) * 0.45, color: '#fff', weight: 0.5, fillColor: '#b4c0c3', fillOpacity: 0.8 };
   if (u.rings) return { color: on ? '#10303C' : '#fff', weight: on ? 3 : 1.4, fillColor: c, fillOpacity: u.places.length ? 0.82 : 0.5 };
   return { radius: radius(u) * (on ? 1.25 : 1), color: on ? '#10303C' : '#fff', weight: on ? 3 : 1.5, fillColor: c, fillOpacity: 1 };
 }
@@ -208,13 +234,13 @@ function legend() {
   let h;
   if (S.mode === 'lead') {
     const seen = new Map();
-    units[S.level].forEach((u) => { const l = leader(u.r); if (l !== null) seen.set(l, (seen.get(l) || 0) + 1); });
+    units[S.level].filter(keep).forEach((u) => { const l = leader(u.r); if (l !== null) seen.set(l, (seen.get(l) || 0) + 1); });
     const named = [...seen].filter(([i]) => LEAD[K.lists[i]]).sort((a, b) => b[1] - a[1]), rest = [...seen].filter(([i]) => !LEAD[K.lists[i]]);
     h = `<b>הרשימה עם הכי הרבה קולות, ובכמה ${esc(LEVELS.find((l) => l[0] === S.level)[1])}</b><ul>${named.map(([i, n]) => `<li><i style="background:${listColor(i)}"></i>${esc(K.lists[i])} ${N(n)}</li>`).join('')}${rest.length ? `<li><i style="background:${GREY}"></i>${rest.map(([i, n]) => `${i === TIE ? 'שוויון' : esc(K.lists[i])} ${N(n)}`).join(', ')}</li>` : ''}</ul>`;
   } else if (S.mode === 'turnout') {
     h = `<b>אחוז ההצבעה</b>${ramp([mix(MID, BLUE, 1), mix(MID, BLUE, 0), mix(MID, RED, 1)])}<div class="ends">${N(pct(scale.mid + scale.max))}<span>העיר ${N(pct(scale.mid))}</span>${N(pct(scale.mid - scale.max))}</div>`;
   } else if (S.mode === 'list') {
-    h = `<b>${esc(K.lists[S.list])}, אחוז מהקולות</b>${ramp([mix(PALE, TEAL, 1), mix(PALE, TEAL, 0)])}<div class="ends">${N(pct(scale.max))}${N('0%')}</div>`;
+    h = `<b>${esc(listName())}, אחוז מהקולות</b>${ramp([mix(PALE, TEAL, 1), mix(PALE, TEAL, 0)])}<div class="ends">${N(pct(scale.max))}${N('0%')}</div>`;
   } else {
     h = `<b>${esc(changeName())}: מהכנסת ה-25 ל-26, בנקודות אחוז</b>${ramp([mix(MID, BLUE, 1), mix(MID, BLUE, 0), mix(MID, RED, 1)])}<div class="ends">${N('+' + (scale.max * 100).toFixed(1))}<span>ללא שינוי</span>${N('−' + (scale.max * 100).toFixed(1))}</div>`;
   }
@@ -226,18 +252,50 @@ function controls() {
   $('modes').innerHTML = MODES.map(([k, t]) => `<button type="button" data-m="${k}" aria-pressed="${S.mode === k}">${t}</button>`).join('');
   $('levels').innerHTML = LEVELS.map(([k, t]) => `<button type="button" data-l="${k}" aria-pressed="${S.level === k}" ${k === 'kalpi' && S.mode === 'change' ? 'disabled title="מספרי הקלפיות השתנו, ולכן אין השוואה לקלפי בודדת"' : ''}>${esc(t)}</button>`).join('');
   $('pick').innerHTML = S.mode === 'list'
-    ? `<label for="sel">הרשימה</label><select id="sel">${K.lists.slice(0, other).map((l, i) => `<option value="${i}" ${i === S.list ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+    ? `<label for="sel">הרשימה או המחנה</label><select id="sel"><optgroup label="מחנות">${BLOCS.map((b, i) => `<option value="${BLOC + i}" ${BLOC + i === S.list ? 'selected' : ''}>${b.name}</option>`).join('')}</optgroup><optgroup label="רשימות">${K.lists.slice(0, other).map((l, i) => `<option value="${i}" ${i === S.list ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup></select>`
     : S.mode === 'change'
       ? `<label for="sel">השינוי מאז הכנסת ה-25</label><select id="sel"><option value="-1">אחוז ההצבעה</option>${K.pairs.map((p, i) => `<option value="${i}" ${i === S.change ? 'selected' : ''}>${esc(p.name)}${p.name === K.lists25[p.b[0]] || p.b.length === 1 ? '' : ` (מול ${esc(p.b.map((x) => K.lists25[x]).join(' + '))})`}</option>`).join('')}</select>` : '';
 }
 $('modes').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) set({ mode: b.dataset.m }); };
 $('levels').onclick = (e) => { const b = e.target.closest('[data-l]'); if (b && !b.disabled) set({ level: b.dataset.l, sel: null }); };
 $('pick').onchange = (e) => set(S.mode === 'list' ? { list: +e.target.value } : { change: +e.target.value });
+// ===== סרגלי הסינון =====
+$('filters').innerHTML = FILTERS.map((f) => `<div class="dual" data-f="${f.key}"><span class="dn">${f.name}</span><output></output><div class="track"><i></i><input type="range" min="0" max="100" step="1" aria-label="${f.name}, מ-"><input type="range" min="0" max="100" step="1" aria-label="${f.name}, עד"></div></div>`).join('');
+function showFilters() {
+  document.querySelectorAll('.dual').forEach((d) => {
+    const [a, b] = F[d.dataset.f], [x, y] = d.querySelectorAll('input'), bar = d.querySelector('i');
+    if (+x.value !== a) x.value = a; if (+y.value !== b) y.value = b;
+    x.style.zIndex = a > 50 ? 3 : 2; y.style.zIndex = a > 50 ? 2 : 3;
+    x.setAttribute('aria-valuetext', a + '%'); y.setAttribute('aria-valuetext', b + '%');
+    bar.style.right = `calc(12px + (100% - 24px) * ${a / 100})`; bar.style.width = `calc((100% - 24px) * ${(b - a) / 100})`;
+    d.classList.toggle('on', a > 0 || b < 100);
+    d.querySelector('output').innerHTML = a > 0 && b < 100 ? `מ-${N(a + '%')} עד ${N(b + '%')}` : a > 0 ? `מ-${N(a + '%')} ומעלה` : b < 100 ? `עד ${N(b + '%')}` : 'הכול';
+  });
+  const w = whole();
+  $('left').innerHTML = w.filtered ? `<span>נשארו ${N(num(w.left))} מתוך ${N(num(w.of))} ${esc(levelName())}</span><button type="button" class="more" id="nofilter">ניקוי הסינון</button>` : `<span class="soft">מוצג הכול. גוררים קצה של סרגל כדי לסנן.</span>`;
+}
+let queued = 0;
+function restyle() {
+  queued = 0;
+  units[S.level].forEach((u) => { const m = byId.get(u.id); if (m) { m.setStyle(styleOf(u)); if (m.setRadius && !u.rings) m.setRadius(styleOf(u).radius); } });
+  showFilters(); legend(); scope();
+}
+$('filters').addEventListener('input', (e) => {
+  const d = e.target.closest('.dual'), [x, y] = d.querySelectorAll('input'), f = F[d.dataset.f];
+  if (e.target === x) f[0] = Math.min(+x.value, f[1]); else f[1] = Math.max(+y.value, f[0]);
+  const v = String(e.target === x ? f[0] : f[1]);
+  if (e.target.value !== v) e.target.value = v;  // כתיבה מיותרת של הערך קוטעת את הגרירה בעכבר
+  if (S.sel) { S.sel = null; found = null; pinLayer.clearLayers(); addrLayer.clearLayers(); }
+  if (!queued) queued = requestAnimationFrame(restyle);
+});
+$('filters').addEventListener('change', () => { table(); saveHash(); });
+function clearFilters() { FILTERS.forEach((f) => { F[f.key] = [0, 100]; }); set({}); }
+$('left').onclick = (e) => { if (e.target.closest('#nofilter')) clearFilters(); };
 function set(o, quiet) {
   Object.assign(S, o);
   if (S.mode === 'change' && S.level === 'kalpi') { S.level = 'place'; S.sel = S.sel && S.sel.level === 'kalpi' ? units.place[S.sel.pi] : null; }
   if ('sel' in o && !o.sel) { pinLayer.clearLayers(); found = null; }
-  controls(); draw(); scope(); table(); showAddresses(); if (!quiet) saveHash();
+  controls(); showFilters(); draw(); scope(); table(); showAddresses(); if (!quiet) saveHash();
 }
 
 // ===== בחירה =====
@@ -245,7 +303,7 @@ let found = null;  // כתובת שנמצאה בחיפוש
 function select(u, { from, keep } = {}) {
   if (!keep) { pinLayer.clearLayers(); found = null; }
   const prev = S.sel; S.sel = u;
-  if (u.level !== S.level) { S.level = u.level; controls(); draw(); table(); }
+  if (u.level !== S.level) { S.level = u.level; controls(); showFilters(); draw(); table(); }
   else { if (prev && byId.get(prev.id)) byId.get(prev.id).setStyle(styleOf(prev)); const m = byId.get(u.id); m.setStyle(styleOf(u)); m.bringToFront(); }
   scope(); showAddresses(); saveHash();
   if (from !== 'map') {
@@ -257,6 +315,13 @@ function select(u, { from, keep } = {}) {
 map.on('click', () => { if (S.sel) set({ sel: null }); });
 
 // ===== הלוח: תוצאות היחידה שנבחרה =====
+function blocBars(u) {
+  const max = Math.max(...BLOCS.map((b) => Math.max(share(u.r, b.idx), share(city.r, b.idx))));
+  return `<h3>לפי מחנות</h3><ul class="bars">${BLOCS.map((b, i) => {
+    const s = share(u.r, b.idx), c = share(city.r, b.idx);
+    return `<li><button type="button" data-list="${BLOC + i}" aria-pressed="${S.mode === 'list' && S.list === BLOC + i}" title="${esc(b.lists.join(', '))}"><span class="nm">${b.name}</span><span class="bar"><i style="width:${(s / max * 100).toFixed(2)}%;background:var(--water)"></i>${u === city ? '' : `<u style="right:${(c / max * 100).toFixed(2)}%"></u>`}</span>${N(pct(s))}</button></li>`;
+  }).join('')}</ul><p class="key">לא שויכו למחנה: ${esc(noBloc.join(', '))}</p>`;
+}
 function bars(u) {
   const order = K.lists.map((_, i) => i).filter((i) => i !== other).sort((a, b) => u.r.v[b] - u.r.v[a]).concat(other);
   const max = Math.max(...order.map((i) => Math.max(share(u.r, [i]), share(city.r, [i]))));
@@ -280,10 +345,11 @@ function kalpis(p, cur) {
   }).join('')}</tbody></table>`;
 }
 function scope() {
-  const u = S.sel || city, r = u.r;
-  const p = u.p, back = u === city ? '' : `<button type="button" class="back" data-back>חזרה לכל העיר</button>`;
+  const u = S.sel || whole(), r = u.r;
+  const p = u.p, back = u.level === 'city' ? '' : `<button type="button" class="back" data-back>חזרה לכל העיר</button>`;
   let where = '';
   const count = u.places.length === 1 ? 'מקום קלפי אחד' : `${N(u.places.length)} מקומות קלפי`;
+  if (u.filtered) where = u.left ? `${N(num(u.left))} מתוך ${N(num(u.of))} ${esc(levelName())}, עם ${N(pct(r.bzb / city.r.bzb))} מבעלי הזכות בעיר` : 'אין כאן אף תוצאה שמתאימה לכל הסרגלים. הרחיבו אחד מהם.';
   if (u.level === 'district') where = count;
   if (u.level === 'area') where = u.places.length ? count : 'אין כאן מקום קלפי, ולכן אין תוצאות.';
   if (u.level === 'place') where = `${esc(p.addr)} · ${esc(areaName[p.area])}, רובע ${esc(distName[p.dist])}${p.home ? ' · בית אבות' : ''}`;
@@ -295,7 +361,7 @@ function scope() {
   $('scope').innerHTML = `${back}<h2>${esc(u.name)}</h2>${where ? `<p class="where">${where}</p>` : ''}${addrNote}
     <div class="turn"><b class="n">${pct(t)}</b><span>הצביעו בקלפי שלהם:<br>${N(num(r.voters))} <em>מתוך ${N(num(r.bzb))}</em>${d === null ? '' : `<br>${N(signed(d))} נקודות אחוז מאז הכנסת ה-25`}</span></div>
     ${u.level === 'place' && p.isnew ? '<p class="note">מקום קלפי שנפתח בכנסת ה-26, ולכן אין לו השוואה.</p>' : ''}
-    <h3>איך הצביעו כאן <span class="soft" style="font-weight:400">${N(num(r.kes))} קולות כשרים</span></h3>${bars(u)}
+    ${blocBars(u)}<h3>לפי רשימות <span class="soft" style="font-weight:400">${N(num(r.kes))} קולות כשרים</span></h3>${bars(u)}
     ${changes(u)}${p ? kalpis(p, u.level === 'kalpi' ? u.id : null) : ''}${p ? '<div id="addr"></div>' : ''}`;
   if (p) streetsOf(u.level === 'place' ? u.id : u.pi);
   peek(u);
@@ -314,8 +380,8 @@ function pickRow(e) {
 }
 // בנייד: כרטיס קצר על המפה, שמוביל לפירוט שמתחת
 function peek(u) {
-  const b = $('peek'); b.hidden = u === city;
-  if (u !== city) b.innerHTML = `<b>${esc(u.name)}</b>${u.r.kes ? `${N(pct(turnout(u.r)))} הצביעו · ${leadText(u.r)}. ` : ''}<em>לפירוט</em>`;
+  const b = $('peek'); b.hidden = u.level === 'city';
+  if (u.level !== 'city') b.innerHTML = `<b>${esc(u.name)}</b>${u.r.kes ? `${N(pct(turnout(u.r)))} הצביעו · ${leadText(u.r)}. ` : ''}<em>לפירוט</em>`;
 }
 $('peek').onclick = () => { const y = $('scope').getBoundingClientRect().top + scrollY - document.querySelector('.mapwrap').offsetHeight - 8; scrollTo({ top: y, behavior: 'smooth' }); };
 
@@ -428,25 +494,27 @@ let sort = ['t', -1];
 function table() {
   if (!$('tablefold').open) return;
   const lead4 = Object.keys(LEAD).map((l) => K.lists.indexOf(l));
-  const cols = [['name', 'שם'], ['t', 'אחוז הצבעה'], ['b', 'בעלי זכות'], ...lead4.map((i) => ['l' + i, K.lists[i]])];
-  const get = (u, c) => c === 'name' ? u.name : c === 't' ? turnout(u.r) : c === 'b' ? u.r.bzb : share(u.r, [+c.slice(1)]);
-  const list = units[S.level].filter((u) => u.r.kes).sort((a, b) => { const x = get(a, sort[0]), y = get(b, sort[0]); return (typeof x === 'string' ? x.localeCompare(y, 'he', { numeric: true }) : x - y) * sort[1]; });
+  const cols = [['name', 'שם'], ['t', 'אחוז הצבעה'], ['b', 'בעלי זכות'], ...BLOCS.map((b, i) => ['l' + (BLOC + i), b.name]), ...lead4.map((i) => ['l' + i, K.lists[i]])];
+  const idxOf = (i) => i >= BLOC ? BLOCS[i - BLOC].idx : [i];
+  const get = (u, c) => c === 'name' ? u.name : c === 't' ? turnout(u.r) : c === 'b' ? u.r.bzb : share(u.r, idxOf(+c.slice(1)));
+  const list = units[S.level].filter((u) => u.r.kes && keep(u)).sort((a, b) => { const x = get(a, sort[0]), y = get(b, sort[0]); return (typeof x === 'string' ? x.localeCompare(y, 'he', { numeric: true }) : x - y) * sort[1]; });
   $('table').innerHTML = `<p class="soft">${N(num(list.length))} ${esc(LEVELS.find((l) => l[0] === S.level)[1])}. לחיצה על כותרת ממיינת, לחיצה על שורה פותחת אותה.</p><div class="wide"><table><thead><tr>${cols.map(([c, t]) => `<th class="${c === 'name' ? '' : 'n'}" aria-sort="${sort[0] === c ? (sort[1] > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${c}">${esc(t)}${sort[0] === c ? (sort[1] > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead>
-    <tbody>${list.map((u) => `<tr data-u="${u.level}:${u.id}"><td><button type="button">${esc(u.name)}</button></td><td class="n">${pct(turnout(u.r))}</td><td class="n">${num(u.r.bzb)}</td>${lead4.map((i) => `<td class="n">${pct(share(u.r, [i]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${list.map((u) => `<tr data-u="${u.level}:${u.id}"><td><button type="button">${esc(u.name)}</button></td><td class="n">${pct(turnout(u.r))}</td><td class="n">${num(u.r.bzb)}</td>${cols.slice(3).map(([c]) => `<td class="n">${pct(get(u, c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 $('tablefold').addEventListener('toggle', table);
 $('table').onclick = (e) => { const s = e.target.closest('[data-sort]'); if (s) { const c = s.dataset.sort; sort = [c, sort[0] === c ? -sort[1] : c === 'name' ? 1 : -1]; table(); return; } const row = e.target.closest('[data-u]'); pickRow(e); if (row) { if (matchMedia('(max-width: 860px)').matches) $('peek').onclick(); else $('scope').scrollIntoView(); } };
 
 // ===== קישור שאפשר לשתף =====
 function saveHash() {
-  const h = [S.mode, S.level, S.mode === 'list' ? S.list : S.mode === 'change' ? S.change : '', S.sel ? (S.sel.level === 'place' ? S.sel.p.code : S.sel.id) : ''].join('/').replace(/\/+$/, '');
+  const h = [S.mode, S.level, S.mode === 'list' ? S.list : S.mode === 'change' ? S.change : '', S.sel ? (S.sel.level === 'place' ? S.sel.p.code : S.sel.id) : '', FILTERS.filter(isOn).map((f) => f.key + F[f.key].join('-')).join('_')].join('/').replace(/\/+$/, '');
   try { history.replaceState(null, '', '#' + h); } catch (e) { /* קובץ מקומי */ }
 }
 function readHash() {
-  const [m, l, x, id] = location.hash.slice(1).split('/');
+  const [m, l, x, id, fl] = location.hash.slice(1).split('/');
+  FILTERS.forEach((f) => { const q = (fl || '').split('_').map((s) => s.match(/^([a-z])(\d+)-(\d+)$/)).find((s) => s && s[1] === f.key); F[f.key] = q && +q[2] <= +q[3] && +q[3] <= 100 ? [+q[2], +q[3]] : [0, 100]; });
   if (MODES.some((o) => o[0] === m)) S.mode = m;
   if (units[l]) S.level = l;
-  if (x !== undefined && x !== '' && !isNaN(x)) { if (S.mode === 'list' && K.lists[+x] && +x < other) S.list = +x; if (S.mode === 'change' && (+x === -1 || K.pairs[+x])) S.change = +x; }
+  if (x !== undefined && x !== '' && !isNaN(x)) { if (S.mode === 'list' && ((K.lists[+x] && +x < other) || BLOCS[+x - BLOC])) S.list = +x; if (S.mode === 'change' && (+x === -1 || K.pairs[+x])) S.change = +x; }
   return id ? units[S.level].find((u) => String(u.level === 'place' ? u.p.code : u.id) === id) : null;
 }
 addEventListener('hashchange', () => { const u = readHash(); set({ sel: null }, true); if (u) select(u); });
@@ -459,5 +527,5 @@ refit();
 if (start) select(start);
 let lastW = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; refit(); } });
-window.kalpiApp = { S, K, units, city, map, set, select, turnout, share, value, byId };
+window.kalpiApp = { F, BLOCS, FILTERS, keep, whole, clearFilters, S, K, units, city, map, set, select, turnout, share, value, byId };
 })();

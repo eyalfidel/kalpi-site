@@ -15,7 +15,7 @@
 <link rel="canonical" href="https://kalpi.eyalfidel.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6f8231a7">
 </head>
 <body>
 <header class="top">
@@ -41,12 +41,17 @@
   <fieldset class="seg"><legend>באיזו רמה</legend>
     <div id="levels"></div>
   </fieldset>
+  <fieldset class="seg filt"><legend>סינון</legend>
+    <div id="filters"></div>
+    <p id="left" class="left" aria-live="polite"></p>
+  </fieldset>
   <section id="scope" class="scope" tabindex="-1"></section>
   <details class="fold" id="tablefold"><summary>כל הנתונים בטבלה</summary><div id="table"></div></details>
   <details class="fold"><summary>על הנתונים</summary>
     <div class="about">
       <p><b>התוצאות</b> הן מקובצי ועדת הבחירות המרכזית לפי קלפי, לכנסת ה-26 ולכנסת ה-25.</p>
       <p><b>אחוז ההצבעה</b> הוא מספר המצביעים בקלפי מתוך בעלי זכות הבחירה הרשומים בה. מי שהצביע במעטפה כפולה (חיילים, מאושפזים, קלפיות נגישות ועוד) לא נספר כאן, והקולות שלו לא מיוחסים לקלפי. בקובץ של הכנסת ה-26 יש גם עמודה "קלפי אחרת", ולפי ההבנה שלנו היא סופרת את מי שרשומים כאן והצביעו במקום אחר. איתם אחוז ההצבעה בעיר הוא כ-<span id="fullturn"></span>.</p>
+      <p><b>המחנות</b> הם חלוקה של האתר, לא הגדרה רשמית. קואליציה: ישר!, ביחד, הדמוקרטים, ישראל ביתנו ויהדות התורה. אופוזיציה: הליכוד, ש"ס, עוצמה יהודית והציונות הדתית. מפלגות ערביות: הרשימה המשותפת ורע"מ. המילואמניקים והכלכלית, עמך ישראל ורשימות אחרות לא שויכו.</p>
       <p><b>שכונה ורובע</b> נקבעים לפי המיקום של מקום הקלפי. חלק מהמצביעים בו גרים בשכונה סמוכה.</p>
       <p><b>הכתובות</b> משויכות למקומות קלפי לפי חלוקת הרחובות של הכנסת ה-25, הזמינה האחרונה. חלק מהגבולות השתנו מאז, ולכן השיוך הוא קירוב. זה לא אתר לבירור מקום ההצבעה שלך.</p>
       <p><b>ההשוואה לכנסת ה-25</b> היא לפי מקום קלפי, כי מספרי הקלפיות השתנו. היא מוצגת רק לרשימות עם קודמת ברורה: הדמוקרטים מול העבודה ומרצ יחד, הרשימה המשותפת מול חד"ש-תע"ל ובל"ד, עוצמה יהודית והציונות הדתית מול הציונות הדתית של 2022.</p>
@@ -56,7 +61,7 @@
   </details>
 </main>
 <script src="lib/leaflet.js"></script>
-<script src="data/data.js"></script>
-<script src="app.js"></script>
+<script src="data/data.js?v=ef91d64f"></script>
+<script src="app.js?v=fdee0511"></script>
 </body>
 </html>
